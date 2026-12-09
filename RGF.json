@@ -54,7 +54,7 @@
                 "items": {"$ref": "#/$defs/diff_state"}
             }
         },
-        "required": ["Strand Graph"],
+        "required": ["Strand Graph","Chains"],
         "additionalProperties": false
         },
     "Derived data":{
