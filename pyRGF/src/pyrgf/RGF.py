@@ -101,62 +101,74 @@ class state_diff:
 
 class Strand_graph():
     def __init__(self,states = None):
-        self.nodes: dict[int, Nucleotide_node] = {}
-        self.current_max_node_index = 0
+        self._nodes: dict[int, Nucleotide_node] = {}
+        self._current_max_node_index = 0
         self.states = states
-        self.roots = []
-        self.tails = []
+        self._roots = []
+        self._tails = []
 
-        
+    @property
+    def tails(self) -> tuple[int]:
+        return tuple(self._tails)
+    @property
+    def roots(self) -> tuple[int]:
+        return tuple(self._roots)
+    def get_node(self,id:int) -> Nucleotide_node:
+        return self._nodes[id]
+                
     def load_node(self,node):
-        self.nodes[node.id] = node
+        self._nodes[node.id] = node
 
     def add_node(self,node):
-        assert node.id > self.current_max_node_index 
-        self.nodes[node.id] = node
-        self.roots.append(node.id)
-        self.tails.append(node.id)
-        self.current_max_node_index = node.id
+        assert node.id > self._current_max_node_index 
+        self._nodes[node.id] = node
+        self._roots.append(node.id)
+        self._tails.append(node.id)
+        self._current_max_node_index = node.id
     def remove_node(self,id):
-        self.nodes.pop(id)
+        self._nodes.pop(id)
+        if id in self._roots:
+            self._roots.remove(id)
+        if id in self._tails:
+            self._tails.remove(id)
 
     def to_dict(self):
         output= []
-        for root in self.roots:
-            node =  self.nodes[root]
+        for root in self._roots:
+            node =  self._nodes[root]
             while node.get_next() is not None:
                 output.append(node.to_dict())
-                node = self.nodes[node.get_next()]
+                node = self._nodes[node.get_next()]
             output.append(node.to_dict())
                 
 
         return output
 
     def join_chains(self,a:int,b:int)->None:
-        assert a in self.tails
-        assert b in self.roots
+        assert a in self._tails
+        assert b in self._roots
 
-        self.tails.pop(self.tails.index(a))
-        self.roots.pop(self.roots.index(b))
+        self._tails.pop(self._tails.index(a))
+        self._roots.pop(self._roots.index(b))
 
-        self.nodes[a].add_interaction("3p",interaction("3p","5p",b))
-        self.nodes[b].add_interaction("5p",interaction("5p","3p",a))
+        self._nodes[a].add_interaction("3p",interaction("3p","5p",b))
+        self._nodes[b].add_interaction("5p",interaction("5p","3p",a))
 
     def split_chain(self,a:int):
-        assert a not in self.tails
-        next =  self.nodes[a].get_next()
-        self.tails.append(a)
-        self.roots.append(next)
-        print(self.nodes[a].connections)
-        self.nodes[a].connections["3p"] = None
-        self.nodes[next].connections["5p"] = None
+        assert a not in self._tails
+        next =  self._nodes[a].get_next()
+        self._tails.append(a)
+        self._roots.append(next)
+        print(self._nodes[a].connections)
+        self._nodes[a].connections["3p"] = None
+        self._nodes[next].connections["5p"] = None
     
     def find_tails(self):
-        for root in self.roots:
-            node = self.nodes[root]
+        for root in self._roots:
+            node = self._nodes[root]
             while node.connections["3p"] is not None:
-                node =  self.nodes[node.connections["3p"].target]
-            self.tails.append(node.id)
+                node =  self._nodes[node.connections["3p"].target]
+            self._tails.append(node.id)
     
     def states_to_dict():
         pass
@@ -197,9 +209,9 @@ class RGF:
         rgf.derived = data.get("Derived Data")
         rgf.attached = data.get("attached data")
 
-        rgf.strand_graph.current_max_node_index = int(rgf.meta_data.get("CurrentMaxNodeIndex"))
+        rgf.strand_graph._current_max_node_index = int(rgf.meta_data.get("CurrentMaxNodeIndex"))
         rgf.current_max_motif_index= int(rgf.meta_data.get("CurrentMaxMotifIndex"))
-        rgf.strand_graph.roots = list(rgf.design.get("Chains"))
+        rgf.strand_graph._roots = list(rgf.design.get("Chains"))
         for i in rgf.design["Strand Graph"]:
             rgf.strand_graph.load_node(Nucleotide_node.dict_to_node(i))
         for i in rgf.design.get("Motif Graph",[]):
@@ -212,7 +224,7 @@ class RGF:
             "Metadata":self.meta_data,
             "Design":self.design
         }
-        self.design["Chains"] = self.strand_graph.roots
+        self.design["Chains"] = self.strand_graph._roots
         self.design["Strand Graph"] = self.strand_graph.to_dict()
 
         if self.derived is not None:
@@ -227,14 +239,14 @@ class RGF:
         if file_name is None:
             file_name = self.file
         data = self.to_dict()
-        self.meta_data["CurrentMaxNodeIndex"] = self.strand_graph.current_max_node_index
+        self.meta_data["CurrentMaxNodeIndex"] = self.strand_graph._current_max_node_index
         self.meta_data["CurrentMaxMotifIndex"] = self.current_max_motif_index
         validate(data,schema)
         with open(file_name, "w") as f:
             json.dump(data,f,indent=2)
 
     def get_strand_roots(self)->list[int]:
-        return self.strand_graph.roots
+        return self.strand_graph._roots
         
     def join_chains(self,a:int,b:int):
         self.strand_graph.join_chains(a,b)
