@@ -1,3 +1,4 @@
+from types import MappingProxyType
 import json
 from pathlib import Path
 from jsonschema import validate
@@ -121,6 +122,10 @@ class Strand_graph():
     @property
     def roots(self) -> tuple[int]:
         return tuple(self._roots)
+    @property
+    def node(self) -> MappingProxyType:
+        return MappingProxyType(self._nodes)
+    
     def get_node(self,id:int) -> Nucleotide_node:
         return self._nodes[id]
                 
