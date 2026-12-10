@@ -24,8 +24,10 @@ class interaction:
 
 class node:
     def __init__(self,id:int):
-        self.id: int = id
-
+        self._id: int = id
+    @property
+    def id(self):
+        return self._id
 
 
 
@@ -36,44 +38,50 @@ class Nucleotide_node(node):
     def __init__(self, id, base):
         super().__init__(id)
         
-        self.connections: dict[str,interaction|None] = {}
+        self._connections: dict[str,interaction|None] = {}
         for face in interactions_faces:
-            self.connections[face] = None
-        self.base = base
-        self.next_chain = None
+            self._connections[face] = None
+        self._base = base
     
     @classmethod
     def dict_to_node(self,line:dict):
-        _node = Nucleotide_node(line["id"],line["base"])
+        node = Nucleotide_node(line["id"],line["base"])
         
         for face in interactions_faces:
             face_interaction = line["connections"].get(face)
             if face_interaction is not None:
-                _node.add_interaction(face,interaction(face,face_interaction["target_edge"],face_interaction["target_id"]))
-        _node.next_chain = line.get("next chain")
+                node.add_interaction(face,interaction(face,face_interaction["target_edge"],face_interaction["target_id"]))
         
-        return _node
-
-    def get_next(self):
-        if self.connections["3p"] is None:
+        return node
+    @property
+    def base(self):
+        return self._base
+    @property
+    def connections(self):
+        return self._connections
+    @property
+    def next_id(self):
+        if self._connections["3p"] is None:
             return None
-        return self.connections["3p"].target
-    def get_prev(self):
-        if self.connections["5p"] is None:
+        return self._connections["3p"].target
+    @property
+    def prev_id(self):
+        if self._connections["5p"] is None:
             return None
-        return self.connections["5p"].target
+        return self._connections["5p"].target
     def to_dict(self):
-        output = {"id":self.id,"base":self.base,"connections":{}}
-        for connection in self.connections:
-            if self.connections[connection] is not None:
-                output["connections"][connection] = self.connections[connection].to_dict()
+        output = {"id":self._id,"base":self.base,"connections":{}}
+        for connection in self._connections:
+            own_connection = self._connections[connection]
+            if own_connection is not None:
+                output["connections"][connection] = own_connection .to_dict()
         return output
 
 
     def add_interaction(self,face,interaction):
-        if self.connections[face] is not None:
+        if self._connections[face] is not None:
             raise KeyError("connection already connected to a partner")
-        self.connections[face] = interaction
+        self._connections[face] = interaction
         pass
 
     def __repr__(self):
@@ -136,9 +144,9 @@ class Strand_graph():
         output= []
         for root in self._roots:
             node =  self._nodes[root]
-            while node.get_next() is not None:
+            while node.next_id is not None:
                 output.append(node.to_dict())
-                node = self._nodes[node.get_next()]
+                node = self._nodes[node.next_id]
             output.append(node.to_dict())
                 
 
@@ -156,19 +164,19 @@ class Strand_graph():
 
     def split_chain(self,a:int):
         assert a not in self._tails
-        next =  self._nodes[a].get_next()
+        next =  self._nodes[a].next_id
         self._tails.append(a)
         self._roots.append(next)
-        print(self._nodes[a].connections)
-        self._nodes[a].connections["3p"] = None
-        self._nodes[next].connections["5p"] = None
+        print(self._nodes[a]._connections)
+        self._nodes[a]._connections["3p"] = None
+        self._nodes[next]._connections["5p"] = None
     
     def find_tails(self):
         for root in self._roots:
             node = self._nodes[root]
-            while node.connections["3p"] is not None:
-                node =  self._nodes[node.connections["3p"].target]
-            self._tails.append(node.id)
+            while node._connections["3p"] is not None:
+                node =  self._nodes[node._connections["3p"].target]
+            self._tails.append(node._id)
     
     def states_to_dict():
         pass
